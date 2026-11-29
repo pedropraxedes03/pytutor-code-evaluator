@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pytutor-code-evaluator"
+version = "1.0.0"
+description = "Automated Python Code Grader, AST Static Complexity Analyzer & Bilingual Pedagogical Feedback Engine"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "Pedro Praxedes" }
+]
+keywords = [
+    "edtech",
+    "autograder",
+    "ast",
+    "static-analysis",
+    "cyclomatic-complexity",
+    "python-education",
+    "sandbox",
+    "pedagogical-feedback"
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Education :: Testing",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.scripts]
+pytutor-cli = "pytutor.cli:main"
+pytutor-server = "pytutor.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pytutor = ["web/*.html"]
