@@ -153,7 +153,10 @@
       border-radius: 4px;
       padding: 0.38rem 1.8rem 0.38rem 0.65rem;
       cursor: pointer;
-      max-width: 260px;
+      max-width: 240px;
+      height: 32px;
+      white-space: nowrap;
+      overflow: hidden;
       text-overflow: ellipsis;
       transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
     }
@@ -741,6 +744,26 @@
         height: auto;
         padding: 0.65rem 0.875rem;
         flex-wrap: wrap;
+      }
+
+      .bar-cluster {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+
+      .bar-divider {
+        display: none;
+      }
+
+      .control-field {
+        flex: 1 1 100%;
+        justify-content: space-between;
+      }
+
+      .control-field select {
+        flex: 1 1 auto;
+        max-width: none;
+        min-width: 0;
       }
 
       .kbd-hint {
