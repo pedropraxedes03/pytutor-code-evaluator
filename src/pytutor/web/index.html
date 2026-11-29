@@ -1,491 +1,1321 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PyTutor — AST Complexity Analyzer & Pedagogical Autograder</title>
+  <title>PyTutor — Inspetor AST e Avaliador Python</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-base: #0b0f19;
-      --bg-panel: #111827;
-      --bg-elevated: #1f2937;
-      --bg-editor: #0d1117;
-      --border: #2d3748;
-      --text-main: #f3f4f6;
-      --text-muted: #9ca3af;
-      --accent: #38bdf8;
-      --accent-hover: #0ea5e9;
-      --ok: #10b981;
-      --warn: #f59e0b;
-      --err: #ef4444;
-      --purple: #a78bfa;
-      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+      --bg-editor: #111315;
+      --bg-surface: #171A1D;
+      --bg-subtle: #14171A;
+      --bg-hover: #1D2125;
+      --border: #262B30;
+      --border-strong: #353C43;
+      --fg-primary: #ECEFF2;
+      --fg-secondary: #9AA3AC;
+      --accent: #D99026;
+      --accent-hover: #E59F38;
+      --accent-fg: #111315;
+      --pass: #2EA043;
+      --fail: #E5534B;
+      --font-sans: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background-color: rgba(217, 144, 38, 0.28);
+      color: var(--fg-primary);
+    }
+
+    html {
+      font-size: 16px;
+      color-scheme: dark;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) var(--bg-editor);
+    }
+
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-editor);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border: 2px solid var(--bg-editor);
+    }
 
     body {
-      background: var(--bg-base);
-      color: var(--text-main);
+      background-color: var(--bg-editor);
+      color: var(--fg-primary);
       font-family: var(--font-sans);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    header {
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border);
-      padding: 0.85rem 1.5rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .brand-badge {
-      background: linear-gradient(135deg, #0284c7, #6366f1);
-      color: #fff;
-      font-weight: 800;
-      font-family: var(--font-mono);
-      padding: 0.35rem 0.65rem;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      letter-spacing: 0.5px;
-    }
-
-    .brand h1 {
-      font-size: 1.1rem;
-      font-weight: 700;
-    }
-
-    .brand p {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .controls {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    select, button {
-      font-family: var(--font-sans);
-      font-size: 0.86rem;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      color: var(--text-main);
-      padding: 0.5rem 0.85rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    select:focus, button:focus, textarea:focus {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
-
-    button.primary {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      border-color: #3b82f6;
-      font-weight: 600;
-      color: #fff;
-    }
-
-    button.primary:hover {
-      filter: brightness(1.1);
-    }
-
-    button.primary:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .lang-toggle {
-      display: inline-flex;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-    }
-
-    .lang-toggle button {
-      border: none;
-      border-radius: 0;
-      padding: 0.45rem 0.7rem;
-      font-size: 0.8rem;
-      background: var(--bg-panel);
-      color: var(--text-muted);
-    }
-
-    .lang-toggle button.active {
-      background: var(--accent);
-      color: #0b0f19;
-      font-weight: 700;
-    }
-
-    main {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1.15fr;
-      gap: 1rem;
-      padding: 1rem 1.5rem;
-    }
-
-    @media (max-width: 980px) {
-      main { grid-template-columns: 1fr; }
-    }
-
-    .panel {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      height: 100vh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .panel-header {
-      padding: 0.85rem 1.1rem;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.5rem;
-      background: rgba(255, 255, 255, 0.02);
-    }
-
-    .panel-header h2 {
-      font-size: 0.95rem;
-      font-weight: 600;
-    }
-
-    .pill {
-      font-size: 0.74rem;
-      font-family: var(--font-mono);
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      background: var(--bg-elevated);
+    a {
       color: var(--accent);
-      border: 1px solid var(--border);
+      text-underline-offset: 3px;
     }
 
-    .problem-body {
-      padding: 1.1rem;
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    /* Top Command Bar */
+    .command-bar {
+      min-height: 46px;
+      background-color: var(--bg-surface);
       border-bottom: 1px solid var(--border);
-      line-height: 1.55;
-      font-size: 0.9rem;
-    }
-
-    .problem-meta {
+      padding: 0.5rem 1rem;
       display: flex;
-      gap: 0.6rem;
-      flex-wrap: wrap;
-      margin-top: 0.75rem;
-    }
-
-    .editor-toolbar {
-      padding: 0.55rem 1.1rem;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      background: var(--bg-editor);
-    }
-
-    textarea#code-editor {
-      flex: 1;
-      min-height: 310px;
-      width: 100%;
-      background: var(--bg-editor);
-      color: #e5e7eb;
-      border: none;
-      padding: 1rem 1.1rem;
-      font-family: var(--font-mono);
-      font-size: 0.88rem;
-      line-height: 1.55;
-      resize: vertical;
-      tab-size: 4;
-    }
-
-    .results-container {
-      padding: 1.1rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      overflow-y: auto;
-    }
-
-    .score-banner {
-      padding: 1rem;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-elevated);
-      display: flex;
       justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
+      gap: 0.75rem;
     }
 
-    .score-banner.accepted { border-color: var(--ok); background: rgba(16, 185, 129, 0.1); }
-    .score-banner.suboptimal { border-color: var(--warn); background: rgba(245, 158, 11, 0.1); }
-    .score-banner.failed { border-color: var(--err); background: rgba(239, 68, 68, 0.1); }
+    .bar-cluster {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      min-width: 0;
+    }
 
-    .score-circle {
-      font-family: var(--font-mono);
-      font-size: 1.45rem;
-      font-weight: 800;
-      padding: 0.45rem 0.8rem;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.35);
+    .wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--fg-primary);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .wordmark svg {
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .bar-divider {
+      width: 1px;
+      height: 20px;
+      background-color: var(--border);
+      flex-shrink: 0;
+    }
+
+    .control-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+
+    .control-label {
+      font-size: 0.8125rem;
+      color: var(--fg-secondary);
       white-space: nowrap;
     }
 
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-      gap: 0.65rem;
-    }
-
-    .metric-card {
-      background: var(--bg-editor);
+    select {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.25;
+      color: var(--fg-primary);
+      background-color: var(--bg-editor);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%239AA3AC' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.55rem center;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.7rem 0.8rem;
+      border-radius: 4px;
+      padding: 0.38rem 1.8rem 0.38rem 0.65rem;
+      cursor: pointer;
+      max-width: 260px;
+      text-overflow: ellipsis;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
     }
 
-    .metric-card .label {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-
-    .metric-card .value {
-      font-family: var(--font-mono);
-      font-size: 1rem;
-      font-weight: 700;
-      margin-top: 0.25rem;
-      color: var(--accent);
-    }
-
-    .feedback-box {
-      background: var(--bg-editor);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.95rem 1.05rem;
-      font-size: 0.88rem;
-      line-height: 1.5;
-    }
-
-    .feedback-box h4 {
-      font-size: 0.82rem;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--purple);
-      margin: 0.7rem 0 0.35rem;
-    }
-
-    .feedback-box ul {
-      padding-left: 1.2rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-    }
-
-    .test-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
-
-    .test-item {
-      display: flex;
-      justify-content: space-between;
+    .lang-switch {
+      display: inline-flex;
       align-items: center;
-      padding: 0.55rem 0.8rem;
-      border-radius: 8px;
-      background: var(--bg-editor);
+      gap: 2px;
+      padding: 3px;
       border: 1px solid var(--border);
-      font-size: 0.83rem;
+      border-radius: 4px;
+      background-color: var(--bg-editor);
     }
 
-    .badge-pass { color: var(--ok); font-family: var(--font-mono); font-weight: 700; }
-    .badge-fail { color: var(--err); font-family: var(--font-mono); font-weight: 700; }
+    .lang-switch button {
+      border: none;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--fg-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 0.32rem 0.6rem;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+
+    .lang-switch button[aria-pressed="true"] {
+      background-color: var(--bg-hover);
+      color: var(--fg-primary);
+    }
+
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: 1.2;
+      color: var(--fg-secondary);
+      background-color: var(--bg-editor);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.35rem 0.55rem;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .btn-run {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.4rem 0.85rem;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      background-color: var(--accent);
+      color: var(--accent-fg);
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.25;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
+    }
+
+    .btn-run:active:not(:disabled):not([data-kbd="true"]) {
+      transform: scale(0.97);
+    }
+
+    .btn-run:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.55rem;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--fg-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+
+    .btn-ghost:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* Split Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .pane-left {
+      border-right: 1px solid var(--border);
+      background-color: var(--bg-editor);
+    }
+
+    .pane-right {
+      background-color: var(--bg-editor);
+      overflow-y: auto;
+    }
+
+    /* Left Pane: Problem Strip + Editor */
+    .problem-strip {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.125rem;
+    }
+
+    .problem-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.4rem;
+    }
+
+    .problem-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--fg-primary);
+      line-height: 1.3;
+    }
+
+    .problem-targets {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      font-size: 0.8125rem;
+      color: var(--fg-secondary);
+    }
+
+    .mono-tag {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-primary);
+    }
+
+    .problem-desc {
+      color: var(--fg-secondary);
+      font-size: 0.875rem;
+      line-height: 1.55;
+      max-width: 65ch;
+    }
+
+    .editor-bar {
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      padding: 0.5rem 1.125rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .editor-sig {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .editor-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.75rem;
+      color: var(--fg-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .editor-surface {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      min-height: 0;
+      background-color: var(--bg-editor);
+    }
+
+    .line-gutter {
+      background-color: var(--bg-editor);
+      border-right: 1px solid var(--border);
+      padding: 0.875rem 0.625rem 0.875rem 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.84375rem;
+      line-height: 1.6;
+      color: var(--fg-secondary);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+      overflow: hidden;
+      white-space: pre;
+    }
+
+    textarea#code-editor {
+      width: 100%;
+      height: 100%;
+      border: none;
+      resize: none;
+      background-color: var(--bg-editor);
+      color: var(--fg-primary);
+      caret-color: var(--accent);
+      padding: 0.875rem 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.84375rem;
+      line-height: 1.6;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    textarea#code-editor:focus-visible {
+      outline: none;
+    }
+
+    /* Right Pane: AST & Sandbox Inspector */
+    .inspector-empty {
+      padding: 2rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .inspector-empty h2 {
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--fg-primary);
+      margin-bottom: 0.45rem;
+    }
+
+    .inspector-empty p {
+      color: var(--fg-secondary);
+      max-width: 62ch;
+      margin-bottom: 1rem;
+    }
+
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background-color: var(--bg-surface);
+      color: var(--fg-primary);
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.25;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    /* Verdict Header Row */
+    .verdict-row {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .verdict-main {
+      min-width: 0;
+    }
+
+    .verdict-heading-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .verdict-icon {
+      flex-shrink: 0;
+    }
+
+    .verdict-icon.is-pass { color: var(--pass); }
+    .verdict-icon.is-warn { color: var(--accent); }
+    .verdict-icon.is-fail { color: var(--fail); }
+
+    .verdict-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.3;
+      color: var(--fg-primary);
+    }
+
+    .verdict-summary {
+      margin-top: 0.35rem;
+      color: var(--fg-secondary);
+      font-size: 0.875rem;
+      max-width: 65ch;
+    }
+
+    .verdict-telemetry {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .score-readout {
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 500;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-primary);
+    }
+
+    .score-readout .score-denom {
+      font-size: 0.9375rem;
+      color: var(--fg-secondary);
+    }
+
+    .telemetry-meta {
+      margin-top: 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+
+    /* Compact Specification Strip */
+    .spec-strip {
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .spec-cell {
+      padding: 0.55rem 1rem;
+      border-right: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      font-size: 0.8125rem;
+    }
+
+    .spec-cell:last-child {
+      border-right: none;
+    }
+
+    .spec-key {
+      color: var(--fg-secondary);
+    }
+
+    .spec-val {
+      font-family: var(--font-mono);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-primary);
+    }
+
+    .spec-val.is-pass { color: var(--pass); font-family: var(--font-sans); }
+    .spec-val.is-fail { color: var(--fail); font-family: var(--font-sans); }
+    .spec-val.is-prose { font-family: var(--font-sans); }
+
+    /* Editorial Feedback Section */
+    .editorial-section {
+      padding: 1.15rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .editorial-block + .editorial-block {
+      margin-top: 1.15rem;
+    }
+
+    .section-heading {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--fg-primary);
+      margin-bottom: 0.35rem;
+      letter-spacing: -0.01em;
+    }
+
+    .editorial-prose {
+      color: var(--fg-secondary);
+      max-width: 65ch;
+    }
+
+    .editorial-list {
+      list-style: none;
+      max-width: 65ch;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .editorial-list li {
+      position: relative;
+      padding-left: 1rem;
+      color: var(--fg-secondary);
+    }
+
+    .editorial-list li::before {
+      content: "";
+      position: absolute;
+      left: 0.15rem;
+      top: 0.62rem;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background-color: var(--fg-secondary);
+    }
+
+    code.inline-code {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--fg-primary);
+    }
+
+    /* Test Suite Table */
+    .suite-section {
+      padding: 1.15rem 1.25rem 1.5rem;
+    }
+
+    .suite-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .suite-count {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-secondary);
+    }
+
+    .suite-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+    }
+
+    .suite-table th {
+      text-align: left;
+      font-weight: 500;
+      color: var(--fg-secondary);
+      padding: 0.55rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .suite-table th.col-num,
+    .suite-table td.col-num {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .suite-table td {
+      padding: 0.6rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .scope-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+
+    .case-desc {
+      color: var(--fg-primary);
+    }
+
+    .case-diff {
+      margin-top: 0.3rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--fg-secondary);
+      word-break: break-word;
+    }
+
+    .status-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .status-cell.is-pass { color: var(--pass); }
+    .status-cell.is-fail { color: var(--fail); }
+
+    .latency-cell {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-secondary);
+    }
+
+    /* Skeleton State */
+    .skeleton-wrap {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .skeleton-line {
+      height: 14px;
+      background-color: var(--bg-surface);
+      border-radius: 3px;
+    }
+
+    .error-banner {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--fail);
+    }
+
+    /* Pointer-only hover states */
+    @media (hover: hover) and (pointer: fine) {
+      select:hover {
+        border-color: var(--border-strong);
+        background-color: var(--bg-hover);
+      }
+
+      .lang-switch button:hover:not([aria-pressed="true"]) {
+        color: var(--fg-primary);
+        background-color: var(--bg-surface);
+      }
+
+      .btn-run:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+
+      .btn-ghost:hover {
+        color: var(--fg-primary);
+        background-color: var(--bg-hover);
+      }
+
+      .btn-secondary:hover {
+        background-color: var(--bg-hover);
+      }
+    }
+
+    @media (max-width: 980px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+      }
+
+      .command-bar {
+        height: auto;
+        padding: 0.65rem 0.875rem;
+        flex-wrap: wrap;
+      }
+
+      .kbd-hint {
+        display: none;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .pane-left {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        min-height: 460px;
+      }
+
+      .editor-surface {
+        min-height: 300px;
+      }
+
+      .spec-cell {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+
+      .btn-run:active:not(:disabled),
+      .btn-ghost:active:not(:disabled),
+      .btn-secondary:active {
+        transform: none !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span class="brand-badge">PyTutor AST</span>
-      <div>
-        <h1>Automated Code Grader & Pedagogical Feedback Studio</h1>
-        <p>AST Security Gate &bull; McCabe Complexity &bull; Isolated Subprocess Sandbox &bull; PT-BR / EN</p>
-      </div>
+  <header class="command-bar">
+    <div class="bar-cluster">
+      <span class="wordmark">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 4L2 8l3 4" />
+          <path d="M11 4l3 4-3 4" />
+          <path d="M9.2 3L6.8 13" />
+        </svg>
+        PyTutor
+      </span>
+
+      <span class="bar-divider" aria-hidden="true"></span>
+
+      <label class="control-field" for="problem-select">
+        <span class="control-label" id="lbl-problem">Problema</span>
+        <select id="problem-select" aria-label="Selecionar problema"></select>
+      </label>
+
+      <label class="control-field" id="preset-wrap" for="preset-select">
+        <span class="control-label" id="lbl-preset">Cenário</span>
+        <select id="preset-select" aria-label="Selecionar cenário de demonstração"></select>
+      </label>
     </div>
 
-    <div class="controls">
-      <select id="problem-select" aria-label="Select challenge"></select>
-      <div class="lang-toggle" role="group" aria-label="Feedback language">
-        <button id="btn-en" class="active" type="button">EN</button>
-        <button id="btn-pt" type="button">PT-BR</button>
+    <div class="bar-cluster">
+      <div class="lang-switch" role="group" aria-label="Idioma da interface">
+        <button id="btn-pt" type="button" aria-pressed="true">Português</button>
+        <button id="btn-en" type="button" aria-pressed="false">English</button>
       </div>
-      <button id="run-btn" class="primary" type="button">&#9654; Evaluate Code</button>
+
+      <span class="kbd-hint" title="Atalho para avaliar o código">Ctrl+Enter</span>
+
+      <button id="run-btn" class="btn-run" type="button">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="4.5 3 13 8 4.5 13 4.5 3" />
+        </svg>
+        <span id="run-btn-label">Avaliar código</span>
+      </button>
     </div>
   </header>
 
-  <main>
-    <section class="panel">
-      <div class="panel-header">
-        <h2 id="problem-title">Loading Challenge...</h2>
-        <span class="pill" id="problem-difficulty">--</span>
+  <main class="workspace">
+    <section class="pane pane-left" aria-labelledby="problem-title">
+      <div class="problem-strip">
+        <div class="problem-header">
+          <h1 class="problem-title" id="problem-title">Carregando problema...</h1>
+          <div class="problem-targets">
+            <span id="meta-difficulty"></span>
+            <span><span id="lbl-time">Tempo</span> <code class="mono-tag" id="target-time">--</code></span>
+            <span><span id="lbl-space">Espaço</span> <code class="mono-tag" id="target-space">--</code></span>
+            <span id="hidden-count"></span>
+          </div>
+        </div>
+        <p class="problem-desc" id="problem-desc"></p>
       </div>
-      <div class="problem-body">
-        <p id="problem-desc"></p>
-        <div class="problem-meta">
-          <span class="pill" id="target-time">Target Time: --</span>
-          <span class="pill" id="target-space">Target Space: --</span>
-          <span class="pill" id="hidden-count">Hidden Tests: --</span>
+
+      <div class="editor-bar">
+        <span class="editor-sig" id="fn-sig">solution.py</span>
+        <div class="editor-meta">
+          <span id="line-counter">1 linha</span>
+          <button id="reset-btn" class="btn-ghost" type="button">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 8a5.5 5.5 0 1 0 1.4-3.7L2.5 5.8" />
+              <path d="M2.5 2.5v3.3h3.3" />
+            </svg>
+            <span id="reset-btn-label">Restaurar inicial</span>
+          </button>
         </div>
       </div>
 
-      <div class="editor-toolbar">
-        <span style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono);" id="fn-sig">solution.py</span>
-        <div style="display: flex; gap: 0.45rem; align-items: center;">
-          <select id="preset-select" aria-label="Demo preset" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;">
-            <option value="starter">Template: Starter Code</option>
-            <option value="optimal">Demo: Optimal O(n) Solution (100/100)</option>
-            <option value="suboptimal">Demo: Brute-Force O(n^2) Nested Loops (85/100)</option>
-            <option value="infinite_loop">Demo: Infinite Loop Protection (TLE)</option>
-            <option value="security_violation">Demo: Blocked `import os` Security Gate</option>
-          </select>
-        </div>
+      <div class="editor-surface">
+        <div class="line-gutter" id="line-gutter" aria-hidden="true">1</div>
+        <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor de código Python"></textarea>
       </div>
-      <textarea id="code-editor" spellcheck="false"></textarea>
     </section>
 
-    <section class="panel">
-      <div class="panel-header">
-        <h2>Static AST Inspection & Sandbox Verdict</h2>
-        <span class="pill" id="exec-time">Ready</span>
-      </div>
-
-      <div class="results-container" id="results-area">
-        <div class="feedback-box" style="color: var(--text-muted);">
-          Select a problem or demo preset on the left and click <strong>Evaluate Code</strong> (or press <code>Ctrl+Enter</code>) to inspect McCabe cyclomatic complexity, nested loop depth, security policy checks, and bilingual pedagogical feedback.
-        </div>
-      </div>
+    <section class="pane pane-right" id="results-area" aria-live="polite">
     </section>
   </main>
 
   <script>
+    const UI_COPY = {
+      'pt-BR': {
+        pageTitle: 'PyTutor — Inspetor AST e Avaliador Python',
+        problemLabel: 'Problema',
+        presetLabel: 'Cenário',
+        timeLabel: 'Tempo',
+        spaceLabel: 'Espaço',
+        runBtn: 'Avaliar código',
+        runningBtn: 'Avaliando...',
+        resetBtn: 'Restaurar inicial',
+        difficulty: { Easy: 'Fácil', Medium: 'Médio', Hard: 'Difícil' },
+        testsMeta: (pub, hid) => `${pub} públicos · ${hid} ocultos`,
+        lineCount: (n) => (n === 1 ? '1 linha' : `${n} linhas`),
+        presets: {
+          starter: 'Código inicial',
+          optimal: 'Solução ótima O(n) (100/100)',
+          suboptimal: 'Força bruta O(n²) com laços aninhados (85/100)',
+          infinite_loop: 'Proteção contra laço infinito (TLE)',
+          security_violation: 'Bloqueio de segurança AST (import os)',
+        },
+        emptyTitle: 'Inspetor estático AST e sandbox isolado',
+        emptyBody:
+          'Escreva sua implementação à esquerda ou escolha um cenário de demonstração na barra superior. Pressione Ctrl+Enter ou clique em Avaliar código para medir a complexidade ciclomática de McCabe, profundidade de laços, política de segurança e bateria de testes.',
+        tryOptimal: 'Testar solução O(n)',
+        trySuboptimal: 'Testar laços aninhados O(n²)',
+        trySecurity: 'Testar bloqueio AST',
+        staticGateTelemetry: '0 ms · barreira estática AST',
+        specAst: 'Complexidade AST',
+        specMccabe: 'McCabe',
+        specLoops: 'Laços aninhados',
+        specSecurity: 'Segurança',
+        specSecurityOk: 'Aprovada',
+        specSecurityBlocked: 'Bloqueada',
+        specHints: 'Type hints',
+        yes: 'Sim',
+        no: 'Não',
+        secAsymptotic: 'Análise assintótica',
+        secStrengths: 'Pontos fortes',
+        secOptimize: 'Como otimizar',
+        secSuite: 'Casos de teste',
+        suiteSummary: (passed, total) => `${passed}/${total} aprovados`,
+        colScope: 'Escopo',
+        colCase: 'Cenário',
+        colStatus: 'Resultado',
+        colLatency: 'Latência',
+        scopePublic: '[Público]',
+        scopeHidden: '[Oculto]',
+        statusPass: 'Aprovado',
+        statusFail: 'Falhou',
+        diffIn: 'entrada',
+        diffExpected: 'esperado',
+        diffGot: 'obtido',
+        verdictTitles: {
+          acceptedOptimal: 'Solução aceita com complexidade ótima',
+          acceptedSuboptimal: 'Aceito com complexidade subótima',
+          SyntaxError: 'Erro de sintaxe antes da execução',
+          SecurityBlocked: 'Bloqueado pela política de segurança AST',
+          TimeLimitExceeded: 'Tempo limite excedido no sandbox',
+          RuntimeError: 'Erro em tempo de execução',
+          WrongAnswer: 'Resposta incorreta em casos de teste',
+        },
+        netError: 'Não foi possível concluir a avaliação: ',
+      },
+      en: {
+        pageTitle: 'PyTutor — AST Inspector & Python Evaluator',
+        problemLabel: 'Problem',
+        presetLabel: 'Preset',
+        timeLabel: 'Time',
+        spaceLabel: 'Space',
+        runBtn: 'Evaluate code',
+        runningBtn: 'Evaluating...',
+        resetBtn: 'Reset starter',
+        difficulty: { Easy: 'Easy', Medium: 'Medium', Hard: 'Hard' },
+        testsMeta: (pub, hid) => `${pub} public · ${hid} hidden`,
+        lineCount: (n) => (n === 1 ? '1 line' : `${n} lines`),
+        presets: {
+          starter: 'Starter template',
+          optimal: 'Optimal O(n) solution (100/100)',
+          suboptimal: 'Suboptimal O(n²) nested loops (85/100)',
+          infinite_loop: 'Infinite loop timeout guard (TLE)',
+          security_violation: 'Blocked import os security gate',
+        },
+        emptyTitle: 'Static AST inspector and isolated sandbox',
+        emptyBody:
+          'Write your Python solution on the left or pick a preset from the command bar. Press Ctrl+Enter or click Evaluate code to inspect McCabe cyclomatic complexity, nested loop depth, AST security rules, and test outcomes.',
+        tryOptimal: 'Run optimal O(n)',
+        trySuboptimal: 'Run suboptimal O(n²)',
+        trySecurity: 'Test AST security block',
+        staticGateTelemetry: '0 ms · static AST gate',
+        specAst: 'AST complexity',
+        specMccabe: 'McCabe',
+        specLoops: 'Nested loops',
+        specSecurity: 'Security',
+        specSecurityOk: 'Approved',
+        specSecurityBlocked: 'Blocked',
+        specHints: 'Type hints',
+        yes: 'Yes',
+        no: 'No',
+        secAsymptotic: 'Asymptotic analysis',
+        secStrengths: 'Strengths',
+        secOptimize: 'How to optimize',
+        secSuite: 'Test suite',
+        suiteSummary: (passed, total) => `${passed}/${total} passed`,
+        colScope: 'Scope',
+        colCase: 'Test case',
+        colStatus: 'Status',
+        colLatency: 'Latency',
+        scopePublic: '[Public]',
+        scopeHidden: '[Hidden]',
+        statusPass: 'Passed',
+        statusFail: 'Failed',
+        diffIn: 'in',
+        diffExpected: 'expected',
+        diffGot: 'got',
+        verdictTitles: {
+          acceptedOptimal: 'Accepted with optimal complexity',
+          acceptedSuboptimal: 'Accepted with suboptimal complexity',
+          SyntaxError: 'Syntax error before execution',
+          SecurityBlocked: 'Blocked by AST security policy',
+          TimeLimitExceeded: 'Time limit exceeded in sandbox',
+          RuntimeError: 'Runtime error during execution',
+          WrongAnswer: 'Wrong answer on test cases',
+        },
+        netError: 'Evaluation request failed: ',
+      },
+    };
+
+    const ICONS = {
+      pass: '<svg class="verdict-icon is-pass" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.5-3.7"/></svg>',
+      warn: '<svg class="verdict-icon is-warn" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2L1.8 13.2h12.4L8 2.2z"/><path d="M8 6.5v3.2"/><circle cx="8" cy="11.5" r="0.5" fill="currentColor"/></svg>',
+      fail: '<svg class="verdict-icon is-fail" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg>',
+      rowPass: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>',
+      rowFail: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
+    };
+
     let problems = [];
     let presets = {};
-    let currentLang = 'en';
+    let currentLang = 'pt-BR';
     let lastReport = null;
 
     const problemSelect = document.getElementById('problem-select');
     const presetSelect = document.getElementById('preset-select');
+    const presetWrap = document.getElementById('preset-wrap');
     const codeEditor = document.getElementById('code-editor');
+    const lineGutter = document.getElementById('line-gutter');
+    const lineCounter = document.getElementById('line-counter');
     const runBtn = document.getElementById('run-btn');
+    const runBtnLabel = document.getElementById('run-btn-label');
+    const resetBtn = document.getElementById('reset-btn');
     const resultsArea = document.getElementById('results-area');
 
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    async function init() {
-      const res = await fetch('/api/problems');
-      const data = await res.json();
-      problems = data.problems || [];
-      presets = data.presets || {};
+    function formatProseWithCode(str) {
+      const escaped = escapeHtml(str).replace(/\^2\b/g, '²').replace(/\^3\b/g, '³');
+      return escaped.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+    }
 
-      problemSelect.innerHTML = problems
-        .map(p => `<option value="${p.id}">${escapeHtml(p.title[currentLang])} (${p.difficulty})</option>`)
+    function formatComplexity(str) {
+      return escapeHtml(str).replace(/\^2\b/g, '²').replace(/\^3\b/g, '³');
+    }
+
+    function updateGutter() {
+      const lines = codeEditor.value.split('\n').length;
+      let nums = '';
+      for (let i = 1; i <= lines; i++) {
+        nums += i + (i < lines ? '\n' : '');
+      }
+      lineGutter.textContent = nums;
+      lineCounter.textContent = UI_COPY[currentLang].lineCount(lines);
+    }
+
+    codeEditor.addEventListener('scroll', () => {
+      lineGutter.scrollTop = codeEditor.scrollTop;
+    });
+
+    codeEditor.addEventListener('input', updateGutter);
+
+    function populatePresetOptions(problemId, keepValue = true) {
+      const t = UI_COPY[currentLang];
+      const prev = presetSelect.value || 'starter';
+      const keys = ['starter'];
+      if (presets[problemId]) {
+        ['optimal', 'suboptimal', 'infinite_loop', 'security_violation'].forEach((k) => {
+          if (presets[problemId][k]) keys.push(k);
+        });
+      }
+      presetWrap.style.display = keys.length > 1 ? 'inline-flex' : 'none';
+      presetSelect.innerHTML = keys
+        .map((k) => `<option value="${k}">${escapeHtml(t.presets[k] || k)}</option>`)
         .join('');
-
-      renderProblem(true);
+      if (keepValue && keys.includes(prev)) {
+        presetSelect.value = prev;
+      } else {
+        presetSelect.value = 'starter';
+      }
     }
 
     function getSelectedProblem() {
-      return problems.find(p => p.id === problemSelect.value) || problems[0];
+      return problems.find((p) => p.id === problemSelect.value) || problems[0];
+    }
+
+    function renderEmptyState() {
+      const t = UI_COPY[currentLang];
+      const p = getSelectedProblem();
+      const hasDemo = Boolean(p && presets[p.id]);
+      const quickButtons = hasDemo
+        ? `<div class="quick-actions">
+            <button type="button" class="btn-secondary" data-demo="optimal">${escapeHtml(t.tryOptimal)}</button>
+            <button type="button" class="btn-secondary" data-demo="suboptimal">${escapeHtml(t.trySuboptimal)}</button>
+            <button type="button" class="btn-secondary" data-demo="security_violation">${escapeHtml(t.trySecurity)}</button>
+          </div>`
+        : '';
+
+      resultsArea.innerHTML = `
+        <div class="inspector-empty">
+          <h2>${escapeHtml(t.emptyTitle)}</h2>
+          <p>${escapeHtml(t.emptyBody)}</p>
+          ${quickButtons}
+        </div>
+      `;
+
+      resultsArea.querySelectorAll('[data-demo]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const demoKey = btn.getAttribute('data-demo');
+          const prob = getSelectedProblem();
+          if (prob && presets[prob.id] && presets[prob.id][demoKey]) {
+            presetSelect.value = demoKey;
+            codeEditor.value = presets[prob.id][demoKey];
+            updateGutter();
+            evaluateCurrentCode({ viaKeyboard: false });
+          }
+        });
+      });
+    }
+
+    function syncChromeLanguage() {
+      const t = UI_COPY[currentLang];
+      document.documentElement.lang = currentLang;
+      document.title = t.pageTitle;
+      document.getElementById('lbl-problem').textContent = t.problemLabel;
+      document.getElementById('lbl-preset').textContent = t.presetLabel;
+      document.getElementById('lbl-time').textContent = t.timeLabel;
+      document.getElementById('lbl-space').textContent = t.spaceLabel;
+      if (!runBtn.disabled) {
+        runBtnLabel.textContent = t.runBtn;
+      }
+      document.getElementById('reset-btn-label').textContent = t.resetBtn;
+      updateGutter();
     }
 
     function renderProblem(resetEditor = false) {
       const p = getSelectedProblem();
       if (!p) return;
+      const t = UI_COPY[currentLang];
 
       Array.from(problemSelect.options).forEach((opt, idx) => {
         const prob = problems[idx];
-        if (prob) opt.textContent = `${prob.title[currentLang]} (${prob.difficulty})`;
+        if (prob) {
+          const diffLabel = t.difficulty[prob.difficulty] || prob.difficulty;
+          opt.textContent = `${prob.title[currentLang]} (${diffLabel})`;
+        }
       });
 
       document.getElementById('problem-title').textContent = p.title[currentLang];
-      document.getElementById('problem-difficulty').textContent = p.difficulty;
+      document.getElementById('meta-difficulty').textContent = t.difficulty[p.difficulty] || p.difficulty;
       document.getElementById('problem-desc').textContent = p.description[currentLang];
-      document.getElementById('target-time').textContent = `Target Time: ${p.target_time_complexity}`;
-      document.getElementById('target-space').textContent = `Target Space: ${p.target_space_complexity}`;
-      document.getElementById('hidden-count').textContent = `Tests: ${p.public_test_cases.length} Public + ${p.hidden_test_count} Hidden`;
-      document.getElementById('fn-sig').textContent = `def ${p.function_name}(...)`;
+      document.getElementById('target-time').innerHTML = formatComplexity(p.target_time_complexity);
+      document.getElementById('target-space').innerHTML = formatComplexity(p.target_space_complexity);
+      document.getElementById('hidden-count').textContent = t.testsMeta(
+        p.public_test_cases.length,
+        p.hidden_test_count
+      );
+      document.getElementById('fn-sig').textContent = `solution.py — def ${p.function_name}(...)`;
 
-      const hasPresets = Boolean(presets[p.id]);
-      presetSelect.style.display = hasPresets ? 'inline-block' : 'none';
+      populatePresetOptions(p.id, !resetEditor);
 
       if (resetEditor) {
         presetSelect.value = 'starter';
         codeEditor.value = p.starter_code;
+        lastReport = null;
+        updateGutter();
+        renderEmptyState();
       }
     }
 
-    presetSelect.addEventListener('change', () => {
-      const p = getSelectedProblem();
-      if (!p) return;
-      const key = presetSelect.value;
-      if (key === 'starter') {
-        codeEditor.value = p.starter_code;
-      } else if (presets[p.id] && presets[p.id][key]) {
-        codeEditor.value = presets[p.id][key];
+    function renderSkeleton() {
+      resultsArea.innerHTML = `
+        <div class="skeleton-wrap" aria-hidden="true">
+          <div class="skeleton-line" style="width: 48%; height: 20px;"></div>
+          <div class="skeleton-line" style="width: 82%;"></div>
+          <div class="skeleton-line" style="width: 66%;"></div>
+          <div class="skeleton-line" style="width: 90%; margin-top: 0.5rem;"></div>
+        </div>
+      `;
+    }
+
+    function renderReport(report) {
+      const t = UI_COPY[currentLang];
+      const fb = report.feedback[currentLang];
+      const ast = report.ast_analysis;
+      const sb = report.sandbox_result;
+
+      let statusKey = report.verdict;
+      let iconHtml = ICONS.fail;
+      if (report.verdict === 'Accepted' && report.score === 100) {
+        statusKey = 'acceptedOptimal';
+        iconHtml = ICONS.pass;
+      } else if (report.verdict === 'Accepted') {
+        statusKey = 'acceptedSuboptimal';
+        iconHtml = ICONS.warn;
       }
-    });
 
-    problemSelect.addEventListener('change', () => renderProblem(true));
+      const verdictHeading = t.verdictTitles[statusKey] || fb.headline;
+      const telemetryText = sb
+        ? `${Number(sb.execution_time_ms).toFixed(1)} ms · ${sb.peak_memory_kb} KB`
+        : t.staticGateTelemetry;
 
-    document.getElementById('btn-en').addEventListener('click', () => {
-      currentLang = 'en';
-      document.getElementById('btn-en').classList.add('active');
-      document.getElementById('btn-pt').classList.remove('active');
-      renderProblem(false);
-      if (lastReport) renderReport(lastReport);
-    });
+      const strengthsBlock = (fb.strengths || []).length
+        ? `<div class="editorial-block">
+            <h3 class="section-heading">${escapeHtml(t.secStrengths)}</h3>
+            <ul class="editorial-list">
+              ${fb.strengths.map((s) => `<li>${formatProseWithCode(s)}</li>`).join('')}
+            </ul>
+          </div>`
+        : '';
 
-    document.getElementById('btn-pt').addEventListener('click', () => {
-      currentLang = 'pt-BR';
-      document.getElementById('btn-pt').classList.add('active');
-      document.getElementById('btn-en').classList.remove('active');
-      renderProblem(false);
-      if (lastReport) renderReport(lastReport);
-    });
+      const optimizeBlock = (fb.next_steps || []).length
+        ? `<div class="editorial-block">
+            <h3 class="section-heading">${escapeHtml(t.secOptimize)}</h3>
+            <ul class="editorial-list">
+              ${fb.next_steps.map((s) => `<li>${formatProseWithCode(s)}</li>`).join('')}
+            </ul>
+          </div>`
+        : '';
 
-    async function evaluateCurrentCode() {
+      let suiteHtml = '';
+      if (sb && sb.outcomes && sb.outcomes.length) {
+        const rowsHtml = sb.outcomes
+          .map((o) => {
+            const scope = o.is_hidden ? t.scopeHidden : t.scopePublic;
+            const statusMarkup = o.passed
+              ? `<span class="status-cell is-pass">${ICONS.rowPass}${escapeHtml(t.statusPass)}</span>`
+              : `<span class="status-cell is-fail">${ICONS.rowFail}${escapeHtml(t.statusFail)}</span>`;
+            const diffDetail =
+              !o.is_hidden && !o.passed
+                ? `<div class="case-diff">${escapeHtml(t.diffIn)}: ${escapeHtml(o.args_repr)} · ${escapeHtml(t.diffExpected)}: ${escapeHtml(o.expected_repr)} · ${escapeHtml(t.diffGot)}: ${escapeHtml(o.error || o.actual_repr)}</div>`
+                : '';
+
+            return `<tr>
+              <td><span class="scope-tag">${escapeHtml(scope)}</span></td>
+              <td><div class="case-desc">${escapeHtml(o.description)}</div>${diffDetail}</td>
+              <td>${statusMarkup}</td>
+              <td class="col-num latency-cell">${Number(o.elapsed_ms).toFixed(2)} ms</td>
+            </tr>`;
+          })
+          .join('');
+
+        suiteHtml = `
+          <div class="suite-section">
+            <div class="suite-header">
+              <h3 class="section-heading" style="margin-bottom: 0;">${escapeHtml(t.secSuite)}</h3>
+              <span class="suite-count">${escapeHtml(t.suiteSummary(sb.passed_count, sb.total_count))}</span>
+            </div>
+            <table class="suite-table">
+              <thead>
+                <tr>
+                  <th>${escapeHtml(t.colScope)}</th>
+                  <th>${escapeHtml(t.colCase)}</th>
+                  <th>${escapeHtml(t.colStatus)}</th>
+                  <th class="col-num">${escapeHtml(t.colLatency)}</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      resultsArea.innerHTML = `
+        <div class="verdict-row">
+          <div class="verdict-main">
+            <div class="verdict-heading-wrap">
+              ${iconHtml}
+              <h2 class="verdict-title">${escapeHtml(verdictHeading)}</h2>
+            </div>
+            <p class="verdict-summary">${formatProseWithCode(fb.summary)}</p>
+          </div>
+          <div class="verdict-telemetry">
+            <div class="score-readout">${report.score} <span class="score-denom">/ 100</span></div>
+            <div class="telemetry-meta">${escapeHtml(telemetryText)}</div>
+          </div>
+        </div>
+
+        <dl class="spec-strip">
+          <div class="spec-cell">
+            <dt class="spec-key">${escapeHtml(t.specAst)}:</dt>
+            <dd class="spec-val">${formatComplexity(ast.estimated_time_complexity)}</dd>
+          </div>
+          <div class="spec-cell">
+            <dt class="spec-key">${escapeHtml(t.specMccabe)}:</dt>
+            <dd class="spec-val">${ast.cyclomatic_complexity}</dd>
+          </div>
+          <div class="spec-cell">
+            <dt class="spec-key">${escapeHtml(t.specLoops)}:</dt>
+            <dd class="spec-val">${ast.max_loop_depth}</dd>
+          </div>
+          <div class="spec-cell">
+            <dt class="spec-key">${escapeHtml(t.specSecurity)}:</dt>
+            <dd class="spec-val ${ast.is_safe ? 'is-pass' : 'is-fail'}">${escapeHtml(ast.is_safe ? t.specSecurityOk : t.specSecurityBlocked)}</dd>
+          </div>
+          <div class="spec-cell">
+            <dt class="spec-key">${escapeHtml(t.specHints)}:</dt>
+            <dd class="spec-val is-prose">${escapeHtml(ast.uses_type_hints ? t.yes : t.no)}</dd>
+          </div>
+        </dl>
+
+        <div class="editorial-section">
+          <div class="editorial-block">
+            <h3 class="section-heading">${escapeHtml(t.secAsymptotic)}</h3>
+            <p class="editorial-prose">${formatProseWithCode(fb.complexity_feedback)}</p>
+          </div>
+          ${strengthsBlock}
+          ${optimizeBlock}
+        </div>
+
+        ${suiteHtml}
+      `;
+    }
+
+    async function evaluateCurrentCode(options = { viaKeyboard: false }) {
       const p = getSelectedProblem();
-      if (!p) return;
+      if (!p || runBtn.disabled) return;
+      const t = UI_COPY[currentLang];
+
+      if (options.viaKeyboard) {
+        runBtn.setAttribute('data-kbd', 'true');
+        runBtn.style.transition = 'none';
+      } else {
+        runBtn.removeAttribute('data-kbd');
+        runBtn.style.transition = '';
+      }
+
       runBtn.disabled = true;
-      runBtn.textContent = currentLang === 'pt-BR' ? 'Avaliando...' : 'Evaluating...';
+      runBtnLabel.textContent = t.runningBtn;
+      if (!lastReport && !options.viaKeyboard) {
+        renderSkeleton();
+      }
 
       try {
         const res = await fetch('/api/evaluate', {
@@ -497,105 +1327,111 @@
         lastReport = report;
         renderReport(report);
       } catch (err) {
-        resultsArea.innerHTML = `<div class="feedback-box" style="border-color: var(--err);">Request failed: ${escapeHtml(err)}</div>`;
+        resultsArea.innerHTML = `<div class="error-banner">${escapeHtml(t.netError)}${escapeHtml(err)}</div>`;
       } finally {
         runBtn.disabled = false;
-        runBtn.innerHTML = currentLang === 'pt-BR' ? '&#9654; Avaliar Código' : '&#9654; Evaluate Code';
+        runBtnLabel.textContent = UI_COPY[currentLang].runBtn;
+        if (options.viaKeyboard) {
+          requestAnimationFrame(() => {
+            runBtn.removeAttribute('data-kbd');
+            runBtn.style.transition = '';
+          });
+        }
       }
     }
 
-    function renderReport(report) {
-      const fb = report.feedback[currentLang];
-      const ast = report.ast_analysis;
-      const sb = report.sandbox_result;
+    async function init() {
+      syncChromeLanguage();
+      const res = await fetch('/api/problems');
+      const data = await res.json();
+      problems = data.problems || [];
+      presets = data.presets || {};
 
-      let bannerClass = 'failed';
-      if (report.score === 100) bannerClass = 'accepted';
-      else if (report.verdict === 'Accepted') bannerClass = 'suboptimal';
+      problemSelect.innerHTML = problems
+        .map((p) => {
+          const diff = UI_COPY[currentLang].difficulty[p.difficulty] || p.difficulty;
+          return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title[currentLang])} (${escapeHtml(diff)})</option>`;
+        })
+        .join('');
 
-      document.getElementById('exec-time').textContent = sb
-        ? `${sb.execution_time_ms} ms | ${sb.peak_memory_kb} KB`
-        : 'Static Gate (0 ms)';
-
-      const strengthsHtml = (fb.strengths || []).length
-        ? `<h4>${currentLang === 'pt-BR' ? 'Pontos Fortes' : 'Strengths'}</h4><ul>${fb.strengths.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>`
-        : '';
-
-      const stepsHtml = (fb.next_steps || []).length
-        ? `<h4>${currentLang === 'pt-BR' ? 'Próximos Passos Pedagógicos' : 'Pedagogical Next Steps'}</h4><ul>${fb.next_steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>`
-        : '';
-
-      let outcomesHtml = '';
-      if (sb && sb.outcomes && sb.outcomes.length) {
-        const rows = sb.outcomes.map(o => {
-          const badge = o.passed ? `<span class="badge-pass">PASS</span>` : `<span class="badge-fail">FAIL</span>`;
-          const tag = o.is_hidden ? '[Hidden Edge Case]' : '[Public Test]';
-          const detail = !o.is_hidden && !o.passed
-            ? `<div style="font-size:0.76rem; color: var(--text-muted); margin-top:0.2rem; font-family: var(--font-mono);">in=${escapeHtml(o.args_repr)} | expected=${escapeHtml(o.expected_repr)} | got=${escapeHtml(o.error || o.actual_repr)}</div>`
-            : '';
-          return `<div class="test-item"><div><strong>${escapeHtml(tag)}</strong> ${escapeHtml(o.description)}${detail}</div><div>${badge} <span style="color:var(--text-muted); font-size:0.75rem;">${o.elapsed_ms}ms</span></div></div>`;
-        }).join('');
-        outcomesHtml = `<div class="test-list">${rows}</div>`;
-      }
-
-      resultsArea.innerHTML = `
-        <div class="score-banner ${bannerClass}">
-          <div>
-            <div style="font-weight: 700; font-size: 1rem;">${escapeHtml(fb.headline)}</div>
-            <div style="font-size: 0.84rem; color: var(--text-muted); margin-top: 0.25rem;">${escapeHtml(fb.summary)}</div>
-          </div>
-          <div class="score-circle">${report.score}/100</div>
-        </div>
-
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <div class="label">Verdict</div>
-            <div class="value">${escapeHtml(report.verdict)}</div>
-          </div>
-          <div class="metric-card">
-            <div class="label">AST Complexity</div>
-            <div class="value">${escapeHtml(ast.estimated_time_complexity)}</div>
-          </div>
-          <div class="metric-card">
-            <div class="label">McCabe Score</div>
-            <div class="value">${ast.cyclomatic_complexity}</div>
-          </div>
-          <div class="metric-card">
-            <div class="label">Loop Depth</div>
-            <div class="value">${ast.max_loop_depth}</div>
-          </div>
-          <div class="metric-card">
-            <div class="label">Security Gate</div>
-            <div class="value" style="color: ${ast.is_safe ? 'var(--ok)' : 'var(--err)'};">${ast.is_safe ? 'SAFE' : 'BLOCKED'}</div>
-          </div>
-          <div class="metric-card">
-            <div class="label">Type Hints</div>
-            <div class="value">${ast.uses_type_hints ? 'Yes' : 'No'}</div>
-          </div>
-        </div>
-
-        <div class="feedback-box">
-          <div><strong>${currentLang === 'pt-BR' ? 'Análise Assintótica:' : 'Complexity Analysis:'}</strong> ${escapeHtml(fb.complexity_feedback)}</div>
-          ${strengthsHtml}
-          ${stepsHtml}
-        </div>
-
-        ${outcomesHtml}
-      `;
+      renderProblem(true);
     }
 
-    runBtn.addEventListener('click', evaluateCurrentCode);
-    codeEditor.addEventListener('keydown', (e) => {
+    presetSelect.addEventListener('change', () => {
+      const p = getSelectedProblem();
+      if (!p) return;
+      const key = presetSelect.value;
+      if (key === 'starter') {
+        codeEditor.value = p.starter_code;
+      } else if (presets[p.id] && presets[p.id][key]) {
+        codeEditor.value = presets[p.id][key];
+      }
+      updateGutter();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      const p = getSelectedProblem();
+      if (!p) return;
+      presetSelect.value = 'starter';
+      codeEditor.value = p.starter_code;
+      updateGutter();
+      codeEditor.focus();
+    });
+
+    problemSelect.addEventListener('change', () => renderProblem(true));
+
+    document.getElementById('btn-pt').addEventListener('click', () => {
+      if (currentLang === 'pt-BR') return;
+      currentLang = 'pt-BR';
+      document.getElementById('btn-pt').setAttribute('aria-pressed', 'true');
+      document.getElementById('btn-en').setAttribute('aria-pressed', 'false');
+      syncChromeLanguage();
+      renderProblem(false);
+      if (lastReport) renderReport(lastReport);
+      else renderEmptyState();
+    });
+
+    document.getElementById('btn-en').addEventListener('click', () => {
+      if (currentLang === 'en') return;
+      currentLang = 'en';
+      document.getElementById('btn-en').setAttribute('aria-pressed', 'true');
+      document.getElementById('btn-pt').setAttribute('aria-pressed', 'false');
+      syncChromeLanguage();
+      renderProblem(false);
+      if (lastReport) renderReport(lastReport);
+      else renderEmptyState();
+    });
+
+    runBtn.addEventListener('click', () => evaluateCurrentCode({ viaKeyboard: false }));
+
+    document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
-        evaluateCurrentCode();
+        evaluateCurrentCode({ viaKeyboard: true });
       }
+    });
+
+    codeEditor.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
         const start = codeEditor.selectionStart;
         const end = codeEditor.selectionEnd;
-        codeEditor.value = codeEditor.value.substring(0, start) + '    ' + codeEditor.value.substring(end);
-        codeEditor.selectionStart = codeEditor.selectionEnd = start + 4;
+        if (e.shiftKey) {
+          const before = codeEditor.value.substring(0, start);
+          const lineStart = before.lastIndexOf('\n') + 1;
+          if (codeEditor.value.substring(lineStart, lineStart + 4) === '    ') {
+            codeEditor.value =
+              codeEditor.value.substring(0, lineStart) + codeEditor.value.substring(lineStart + 4);
+            codeEditor.selectionStart = Math.max(lineStart, start - 4);
+            codeEditor.selectionEnd = Math.max(lineStart, end - 4);
+            updateGutter();
+          }
+        } else {
+          codeEditor.value =
+            codeEditor.value.substring(0, start) + '    ' + codeEditor.value.substring(end);
+          codeEditor.selectionStart = codeEditor.selectionEnd = start + 4;
+          updateGutter();
+        }
       }
     });
 
